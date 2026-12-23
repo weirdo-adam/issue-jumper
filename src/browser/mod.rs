@@ -9,6 +9,11 @@ pub fn open_url(url: &str) -> Result<()> {
     open_url_with(url, &mut runner)
 }
 
+pub fn open_url_via_rex(url: &str, client: Option<&str>) -> Result<()> {
+    let mut runner = run_browser_command;
+    open_url_via_rex_with(url, client, &mut runner)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BrowserCommand {
     program: &'static str,
@@ -19,14 +24,31 @@ fn open_url_with(
     url: &str,
     run: &mut dyn for<'a> FnMut(&'a BrowserCommand) -> std::io::Result<std::process::ExitStatus>,
 ) -> Result<()> {
+    let command = BrowserCommand::new(url);
+    run_open_command(url, &command, run)
+}
+
+fn open_url_via_rex_with(
+    url: &str,
+    client: Option<&str>,
+    run: &mut dyn for<'a> FnMut(&'a BrowserCommand) -> std::io::Result<std::process::ExitStatus>,
+) -> Result<()> {
+    let command = BrowserCommand::for_rex(url, client);
+    run_open_command(url, &command, run)
+}
+
+fn run_open_command(
+    url: &str,
+    command: &BrowserCommand,
+    run: &mut dyn for<'a> FnMut(&'a BrowserCommand) -> std::io::Result<std::process::ExitStatus>,
+) -> Result<()> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err(IssueJumperError::BrowserOpenFailed(format!(
             "Refusing to open non-http URL: {url}"
         )));
     }
 
-    let command = BrowserCommand::new(url);
-    match run(&command) {
+    match run(command) {
         Ok(status) if status.success() => Ok(()),
         Ok(status) => Err(IssueJumperError::BrowserOpenFailed(format!(
             "URL: {url}; opener exit status: {status}"
@@ -40,6 +62,20 @@ fn open_url_with(
 impl BrowserCommand {
     fn new(url: &str) -> Self {
         platform::command(url)
+    }
+
+    fn for_rex(url: &str, client: Option<&str>) -> Self {
+        let mut args = Vec::new();
+        if let Some(client) = client {
+            args.push("-C".to_string());
+            args.push(client.to_string());
+        }
+        args.push("open".to_string());
+        args.push(url.to_string());
+        Self {
+            program: "rex",
+            args,
+        }
     }
 }
 
@@ -100,6 +136,56 @@ mod tests {
                 .args
                 .iter()
                 .any(|arg| arg == "https://example.com/issue/1")
+        );
+    }
+
+    #[test]
+    fn builds_rex_open_command_without_client() {
+        let mut seen = None;
+        let mut runner = |command: &BrowserCommand| {
+            seen = Some(command.clone());
+            Ok(exit_status(0))
+        };
+        open_url_via_rex_with("https://example.com/issue/1", None, &mut runner).unwrap();
+
+        let command = seen.unwrap();
+        assert_eq!(command.program, "rex");
+        assert_eq!(
+            command.args,
+            vec![
+                "open".to_string(),
+                "https://example.com/issue/1".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn passes_client_to_rex_open_command() {
+        let mut seen = None;
+        let mut runner = |command: &BrowserCommand| {
+            seen = Some(command.clone());
+            Ok(exit_status(0))
+        };
+        open_url_via_rex_with("https://example.com/issue/1", Some("macbook"), &mut runner).unwrap();
+
+        let command = seen.unwrap();
+        assert_eq!(command.program, "rex");
+        assert_eq!(
+            command.args,
+            vec![
+                "-C".to_string(),
+                "macbook".to_string(),
+                "open".to_string(),
+                "https://example.com/issue/1".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn rex_opener_rejects_non_http_urls() {
+        let err = open_url_via_rex("file:///tmp/x", None).unwrap_err();
+        assert!(
+            matches!(err, IssueJumperError::BrowserOpenFailed(message) if message.contains("non-http"))
         );
     }
 

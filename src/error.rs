@@ -16,6 +16,8 @@ pub enum IssueJumperError {
     ZedConfigPathNotFound,
     ZedConfigInvalidJson(String),
     ZedKeyConflict(String),
+    RexConfigPathNotFound,
+    RexKeyConflict(String),
     Io(String),
     Usage(String),
 }
@@ -35,7 +37,9 @@ impl IssueJumperError {
             Self::BrowserOpenFailed(_) => 4,
             Self::ZedConfigPathNotFound
             | Self::ZedConfigInvalidJson(_)
-            | Self::ZedKeyConflict(_) => 5,
+            | Self::ZedKeyConflict(_)
+            | Self::RexConfigPathNotFound
+            | Self::RexKeyConflict(_) => 5,
             Self::RemoteParseFailed(_) | Self::Io(_) | Self::Usage(_) => 1,
         }
     }
@@ -73,6 +77,12 @@ impl fmt::Display for IssueJumperError {
             Self::ZedConfigInvalidJson(path) => write!(f, "Zed config JSON is invalid: {path}"),
             Self::ZedKeyConflict(key) => {
                 write!(f, "Key \"{key}\" is already bound in Zed keymap.json.")
+            }
+            Self::RexConfigPathNotFound => {
+                write!(f, "Could not locate the Rex configuration file.")
+            }
+            Self::RexKeyConflict(key) => {
+                write!(f, "Key \"{key}\" is already bound in the Rex config file.")
             }
             Self::Io(message) => write!(f, "{message}"),
             Self::Usage(message) => write!(f, "{message}"),
@@ -113,6 +123,8 @@ mod tests {
             (IssueJumperError::ZedConfigPathNotFound, 5),
             (IssueJumperError::ZedConfigInvalidJson("bad".to_string()), 5),
             (IssueJumperError::ZedKeyConflict("alt-i".to_string()), 5),
+            (IssueJumperError::RexConfigPathNotFound, 5),
+            (IssueJumperError::RexKeyConflict("ctrl+b>j".to_string()), 5),
         ];
 
         for (err, code) in cases {
@@ -137,6 +149,8 @@ mod tests {
             IssueJumperError::ZedConfigPathNotFound,
             IssueJumperError::ZedConfigInvalidJson("keymap.json".to_string()),
             IssueJumperError::ZedKeyConflict("alt-i".to_string()),
+            IssueJumperError::RexConfigPathNotFound,
+            IssueJumperError::RexKeyConflict("ctrl+b>j".to_string()),
             IssueJumperError::Io("io".to_string()),
             IssueJumperError::Usage("usage".to_string()),
         ];

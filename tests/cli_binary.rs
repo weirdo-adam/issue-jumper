@@ -182,3 +182,69 @@ fn platform_zed_config_dir(home: &std::path::Path) -> std::path::PathBuf {
         home.join(".config").join("zed")
     }
 }
+
+#[test]
+fn binary_prints_rex_integration_snippet() {
+    let output = Command::new(env!("CARGO_BIN_EXE_issue-jumper"))
+        .args([
+            "integration",
+            "print",
+            "--target",
+            "rex",
+            "--command",
+            "/opt/homebrew/bin/issue-jumper",
+        ])
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("rex.action"));
+    assert!(stdout.contains("/opt/homebrew/bin/issue-jumper"));
+    assert!(stdout.contains("\"rex\""));
+    assert!(stdout.contains("rex.bind"));
+}
+
+#[test]
+fn binary_installs_rex_module_into_temp_config() {
+    let dir = temp_dir("rex-config");
+    let init = dir.join("init.lua");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_issue-jumper"))
+        .args(["install-rex", "--key", "ctrl+alt+j"])
+        .env("REX_CONFIG", &init)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let module = std::fs::read_to_string(dir.join("issue_jumper.lua")).unwrap();
+    assert!(module.contains("rex.bind(\"ctrl+alt+j\", \"issue_jumper\")"));
+    assert!(module.contains("\"rex\""));
+    let init_text = std::fs::read_to_string(&init).unwrap();
+    assert!(init_text.contains("require(\"issue_jumper\")"));
+}
+
+#[test]
+fn binary_prints_rex_module_without_writing_config() {
+    let dir = temp_dir("rex-print");
+    let output = Command::new(env!("CARGO_BIN_EXE_issue-jumper"))
+        .args(["install-rex", "--print"])
+        .env("REX_CONFIG", dir.join("init.lua"))
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("issue_jumper.lua"));
+    assert!(stdout.contains("rex.bind"));
+    assert!(!dir.exists());
+}

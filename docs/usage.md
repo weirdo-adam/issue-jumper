@@ -1,6 +1,6 @@
 # Usage
 
-This guide covers installation, CLI usage, editor integrations, and configuration.
+This guide covers installation, CLI usage, editor and Rex integrations, and configuration.
 
 ## Installation
 
@@ -11,9 +11,9 @@ brew install weirdo-adam/tap/issue-jumper
 issue-jumper install-zed --force
 ```
 
-Homebrew installs the CLI only. Run `issue-jumper install-zed --force` when you want Zed task and
-keymap integration. This keeps CLI upgrades under Homebrew while letting the CLI explicitly write
-editor configuration.
+Homebrew installs the CLI only. Run `issue-jumper install-zed --force` for Zed task and keymap
+integration, and `issue-jumper install-rex` for the Rex action and key binding. This keeps CLI
+upgrades under Homebrew while letting the CLI explicitly write editor configuration.
 
 If `issue-jumper` is not found after a Homebrew install, add Homebrew to your shell `PATH`:
 
@@ -57,21 +57,78 @@ place it on `PATH`.
 
 ```sh
 issue-jumper open [--repo <path>] [--platform <name>] [--rule <name>]
+issue-jumper rex [--repo <path>] [--platform <name>] [--rule <name>] [--client <name>]
 issue-jumper url [--repo <path>] [--platform <name>] [--rule <name>] [--print-url]
 issue-jumper install-zed [--key <key>] [--force] [--print]
+issue-jumper install-rex [--key <key>] [--force] [--print]
 issue-jumper doctor [--repo <path>]
 issue-jumper config lint [--repo <path>] [--path <file>]
-issue-jumper integration [print] [--target vscode|cursor|generic|all] [--command <path>]
+issue-jumper integration [print] [--target vscode|cursor|rex|generic|all] [--command <path>]
 ```
 
 Common commands:
 
 ```sh
 issue-jumper open --repo /path/to/repo
+issue-jumper rex --repo /path/to/repo
+issue-jumper install-rex
 issue-jumper url --repo /path/to/repo --print-url
 issue-jumper doctor --repo /path/to/repo
 issue-jumper config lint --repo /path/to/repo
 ```
+
+## Rex
+
+`issue-jumper rex` resolves the issue URL exactly like `open`, then opens it with `rex open` instead
+of the local system browser. Use it when your terminal runs on another Rex host but you want the
+page to open on the computer you are sitting at:
+
+```sh
+issue-jumper rex --repo /path/to/repo
+issue-jumper rex --repo /path/to/repo --client macbook
+```
+
+`--client <name>` is forwarded to `rex -C <name> open` when several Rex apps are connected. It needs
+`rex` on `PATH` and Remote Control enabled in the Rex app; failures are reported with exit code 4,
+the same as a system browser failure.
+
+### Install the Rex action and key binding
+
+```sh
+issue-jumper install-rex
+```
+
+This writes `<rex config dir>/issue_jumper.lua` with the action and key binding, and adds
+`require("issue_jumper")` to `init.lua` when it is not there yet. Run `rex config reload`
+(or restart the app) to pick it up.
+
+Default entries:
+
+| Entry | Value |
+| --- | --- |
+| Action | `issue_jumper` (`Issue Jumper: Open Current Issue`) |
+| Default key | `ctrl+b>j` |
+| Module | `~/.config/rex/issue_jumper.lua` |
+| Config | `~/.config/rex/init.lua` |
+
+The module stores the absolute path of the CLI, so Rex does not depend on its `PATH`. The action
+reads the calling block's working directory and runs `issue-jumper rex --repo <dir>`, so it works
+from any pane.
+
+Change the key with `--key`, which accepts any Rex key spec such as `ctrl+alt+j`, `cmd+j`, or a
+chord like `ctrl+b>j`:
+
+```sh
+issue-jumper install-rex --key ctrl+alt+j
+issue-jumper install-rex --print
+```
+
+Re-running the command replaces the managed block instead of adding a second `require`. If the key
+is already bound to another action in your Rex config, the install fails with exit code 5; pass
+`--force` to take the key over.
+
+The Rex config location follows the `rex` CLI: `REX_CONFIG` when set, else `$XDG_CONFIG_HOME/rex`
+or `~/.config/rex` (`%APPDATA%\rex` on Windows).
 
 ## Zed
 
