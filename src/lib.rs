@@ -6,5 +6,6 @@ mod git;
 mod issue;
 mod jump;
 mod platform;
+mod rex;
 mod url;
 mod zed;

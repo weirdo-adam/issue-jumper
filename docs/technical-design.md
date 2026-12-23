@@ -1,8 +1,8 @@
 # Technical Design
 
 Issue Jumper is a local-first Rust CLI for turning the current Git branch into an issue URL. The
-project keeps editor integrations thin so Zed, VS Code, Cursor, and generic launchers all reuse the
-same branch parsing, config loading, remote parsing, and URL generation logic.
+project keeps editor integrations thin so Zed, VS Code, Cursor, Rex, and generic launchers all reuse
+the same branch parsing, config loading, remote parsing, and URL generation logic.
 
 ## Goals
 
@@ -29,6 +29,8 @@ same branch parsing, config loading, remote parsing, and URL generation logic.
 | Editor integrations call the CLI | Avoid duplicating branch, remote, config, and URL logic |
 | Zed task/keymap integration | Public Zed tasks and keybindings support the required workflow |
 | Absolute CLI path in Zed tasks | Avoid differences between Zed task `PATH` and interactive shell `PATH` |
+| Rex integration through `rex open` | Remote Rex hosts show the page on the machine the user is sitting at |
+| Absolute CLI path in the Rex module | Rex actions run without the interactive shell `PATH` |
 | JSON config with `deny_unknown_fields` | Fail fast on misspelled or unsupported config keys |
 | `config lint` command | Let users validate config without opening a browser |
 | GitHub/GitLab repository fallback | Main branches without issue IDs should open the project homepage |
@@ -43,7 +45,7 @@ same branch parsing, config loading, remote parsing, and URL generation logic.
 5. Read `origin` or `upstream` remote when needed.
 6. Resolve the platform from command override, rule hint, remote, or fallback config.
 7. Build a validated `http` or `https` URL.
-8. Open the URL or print it, depending on the command.
+8. Open the URL with the system browser, delegate it to `rex open` for `rex`, or print it.
 
 See [Architecture](architecture.md) for diagrams and module responsibilities.
 
@@ -101,7 +103,7 @@ Errors map to stable exit code groups:
 | 2 | Invalid config |
 | 3 | Git or repository error |
 | 4 | Browser opener failure |
-| 5 | Zed config installation failure |
+| 5 | Zed or Rex config installation failure |
 
 Errors are user-facing and should include enough context to fix the issue without debug logs.
 

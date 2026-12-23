@@ -9,6 +9,7 @@ enum IntegrationTarget {
     All,
     VsCode,
     Cursor,
+    Rex,
     Generic,
 }
 
@@ -47,6 +48,7 @@ fn parse_target(value: &str) -> Result<IntegrationTarget> {
         "all" => Ok(IntegrationTarget::All),
         "vscode" | "vs-code" | "code" => Ok(IntegrationTarget::VsCode),
         "cursor" => Ok(IntegrationTarget::Cursor),
+        "rex" => Ok(IntegrationTarget::Rex),
         "generic" | "shell" => Ok(IntegrationTarget::Generic),
         other => Err(IssueJumperError::Usage(format!(
             "Unknown integration target `{other}`"
@@ -61,10 +63,13 @@ fn print_examples(target: IntegrationTarget, command: &str) -> Result<()> {
             println!();
             print_vscode("Cursor", command)?;
             println!();
+            print_rex(command);
+            println!();
             print_generic(command);
         }
         IntegrationTarget::VsCode => print_vscode("VS Code", command)?,
         IntegrationTarget::Cursor => print_vscode("Cursor", command)?,
+        IntegrationTarget::Rex => print_rex(command),
         IntegrationTarget::Generic => print_generic(command),
     }
     Ok(())
@@ -103,6 +108,52 @@ fn print_vscode(label: &str, command: &str) -> Result<()> {
     println!("keybindings.json:");
     println!("{}", pretty_json(&keybinding)?);
     Ok(())
+}
+
+fn print_rex(command: &str) {
+    let command = lua_quote(command);
+
+    println!("Rex integration snippet for init.lua");
+    println!("Opens the current branch's issue in the browser of the connected Rex app:");
+    println!();
+    println!("local function issue_jumper_repo()");
+    println!(
+        "  local ok, proc = pcall(function() return rex.block(rex.block_id):call(\"process\", {{}}) end)"
+    );
+    println!("  if ok and type(proc) == \"table\" then");
+    println!("    if proc.foreground and proc.foreground.cwd and proc.foreground.cwd ~= \"\" then");
+    println!("      return proc.foreground.cwd");
+    println!("    end");
+    println!("    for _, ancestor in ipairs(proc.ancestors or {{}}) do");
+    println!("      if ancestor.cwd and ancestor.cwd ~= \"\" then return ancestor.cwd end");
+    println!("    end");
+    println!("  end");
+    println!("  return nil");
+    println!("end");
+    println!();
+    println!("rex.action{{");
+    println!("  name = \"issue_jumper\",");
+    println!("  title = \"Issue Jumper: Open Current Issue\",");
+    println!("  description = \"Open the issue URL for the current Git branch with rex open.\",");
+    println!("  category = \"Issue Jumper\",");
+    println!("  run = function()");
+    println!("    local argv = {{ {command}, \"rex\" }}");
+    println!("    local dir = issue_jumper_repo()");
+    println!("    if dir ~= nil then");
+    println!("      argv = {{ {command}, \"rex\", \"--repo\", dir }}");
+    println!("    end");
+    println!("    local r, err = rex.exec(argv, {{ timeout = 15 }})");
+    println!("    if r == nil then error(tostring(err), 0) end");
+    println!("    if not r.ok then error(r.stderr ~= \"\" and r.stderr or r.stdout, 0) end");
+    println!("    return {{ url = r.stdout }}");
+    println!("  end,");
+    println!("}}");
+    println!();
+    println!("rex.bind(\"ctrl+b>j\", \"issue_jumper\")");
+}
+
+fn lua_quote(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 fn print_generic(command: &str) {
@@ -174,6 +225,32 @@ mod tests {
             "/opt/homebrew/bin/issue-jumper".to_string(),
         ])
         .unwrap();
+    }
+
+    #[test]
+    fn accepts_rex_target() {
+        assert_eq!(parse_target("rex").unwrap(), IntegrationTarget::Rex);
+    }
+
+    #[test]
+    fn prints_rex_example() {
+        run(&[
+            "print".to_string(),
+            "--target".to_string(),
+            "rex".to_string(),
+            "--command".to_string(),
+            "/opt/homebrew/bin/issue-jumper".to_string(),
+        ])
+        .unwrap();
+    }
+
+    #[test]
+    fn quotes_lua_commands_with_spaces() {
+        assert_eq!(lua_quote("/opt/issue-jumper"), "\"/opt/issue-jumper\"");
+        assert_eq!(
+            lua_quote("/Applications/Issue \"Jumper\""),
+            "\"/Applications/Issue \\\"Jumper\\\"\""
+        );
     }
 
     #[test]

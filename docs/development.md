@@ -6,7 +6,7 @@ This guide covers repository maintenance, local validation, release automation, 
 
 - Keep the CLI core editor-neutral.
 - Keep branch parsing, remote parsing, and URL generation in shared Rust modules.
-- Add editor integrations as thin adapters that call `open`, `url`, `doctor`, or `install-*` commands.
+- Add editor integrations as thin adapters that call `open`, `rex`, `url`, `doctor`, or `install-*` commands.
 - Treat project configuration as optional; defaults should cover common GitHub, GitLab, Redmine, Jira, and numeric branch names.
 - Do not install Windows Rust targets for local validation. Windows packaging is verified by GitHub Actions.
 
@@ -24,6 +24,7 @@ src/
 ├── issue/               # Branch-to-issue matching rules.
 ├── url/                 # Issue URL construction.
 ├── zed/                 # Zed tasks/keymap installer adapter.
+├── rex/                 # Rex action/key binding module installer adapter.
 ├── error.rs             # Shared error and exit code mapping.
 ├── jump.rs              # Main workflow orchestration.
 └── platform.rs          # Issue platform enum.
@@ -97,6 +98,7 @@ Current non-Zed integrations are printable examples, not automatic installers:
 
 - VS Code: `issue-jumper integration print --target vscode`
 - Cursor: `issue-jumper integration print --target cursor`
+- Rex: `issue-jumper integration print --target rex`
 - Generic editors: `issue-jumper integration print --target generic`
 
 Keep these integrations thin. Editor-specific code may write configuration or examples only.

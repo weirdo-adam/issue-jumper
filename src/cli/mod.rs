@@ -5,9 +5,11 @@ use crate::platform::Platform;
 
 mod config_lint;
 mod doctor;
+mod install_rex;
 mod install_zed;
 mod integration;
 mod open;
+mod rex;
 mod url;
 
 #[derive(Debug, Default)]
@@ -26,8 +28,10 @@ pub fn run(args: Vec<String>) -> Result<()> {
 
     match command {
         "open" => open::run(&args[1..]),
+        "rex" => rex::run(&args[1..]),
         "url" => url::run(&args[1..]),
         "install-zed" => install_zed::run(&args[1..]),
+        "install-rex" => install_rex::run(&args[1..]),
         "doctor" => doctor::run(&args[1..]),
         "config" => config_lint::run_config_command(&args[1..]),
         "lint-config" => config_lint::run_lint(&args[1..]),
@@ -91,11 +95,15 @@ fn print_help() {
     println!(
         "  issue-jumper url [--repo <path>] [--platform <name>] [--rule <name>] [--print-url]"
     );
+    println!(
+        "  issue-jumper rex [--repo <path>] [--platform <name>] [--rule <name>] [--client <name>]"
+    );
     println!("  issue-jumper install-zed [--key <key>] [--force] [--print]");
+    println!("  issue-jumper install-rex [--key <key>] [--force] [--print]");
     println!("  issue-jumper doctor [--repo <path>]");
     println!("  issue-jumper config lint [--repo <path>] [--path <file>]");
     println!(
-        "  issue-jumper integration [print] [--target vscode|cursor|generic|all] [--command <path>]"
+        "  issue-jumper integration [print] [--target vscode|cursor|rex|generic|all] [--command <path>]"
     );
     println!("  issue-jumper --version");
 }

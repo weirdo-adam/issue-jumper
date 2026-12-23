@@ -22,14 +22,16 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-111111?style=flat-square"></a>
   <img alt="Language: Rust" src="https://img.shields.io/badge/Rust-CLI-4A4A4A?style=flat-square">
   <img alt="Editor: Zed" src="https://img.shields.io/badge/Zed-alt--alt-6F6F6F?style=flat-square">
+  <img alt="Terminal: Rex" src="https://img.shields.io/badge/Rex-ctrl%2Bb%3Ej-6F6F6F?style=flat-square">
   <img alt="Privacy: local only" src="https://img.shields.io/badge/privacy-local%20only-2F2F2F?style=flat-square">
   <a href="https://github.com/weirdo-adam/issue-jumper/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/weirdo-adam/issue-jumper/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/weirdo-adam/issue-jumper/actions/workflows/release.yml"><img alt="Release" src="https://github.com/weirdo-adam/issue-jumper/actions/workflows/release.yml/badge.svg"></a>
 </p>
 
 Issue Jumper resolves an issue URL from the current Git branch and opens it in the system browser.
-It works as a local CLI and can install a Zed task/keymap so double-tapping Option/Alt opens the
-current branch's issue from the editor.
+It works as a local CLI, can install a Zed task/keymap so double-tapping Option/Alt opens the
+current branch's issue from the editor, and can install a Rex action so a key in a Rex pane opens it
+on the computer you are sitting at.
 
 ## Quick Start
 
@@ -50,9 +52,15 @@ Run from a repository:
 
 ```sh
 issue-jumper open --repo /path/to/repo
+issue-jumper rex --repo /path/to/repo
+issue-jumper install-rex
 issue-jumper url --repo /path/to/repo --print-url
 issue-jumper doctor --repo /path/to/repo
 ```
+
+`issue-jumper rex` resolves the same issue URL but hands it to `rex open`, so a terminal running on
+another Rex host opens the page in the browser of the computer you are sitting at. Run
+`issue-jumper install-rex` to install the matching Rex action and key binding.
 
 ## Features
 
@@ -60,7 +68,8 @@ issue-jumper doctor --repo /path/to/repo
 - Extracts issue IDs from common branch names such as `feature/GH-123` and `feature/ABC-456`.
 - Falls back to the GitHub/GitLab repository homepage when a branch has no issue ID.
 - Supports global and per-project JSON config, including custom rules and URL templates.
-- Provides Zed, VS Code, Cursor, and generic editor integration examples.
+- Provides Zed, VS Code, Cursor, and generic editor integration examples, plus `issue-jumper rex`
+  and `install-rex` for opening issues from a Rex pane on the computer you are using.
 - Runs locally without telemetry or customer data collection.
 
 ## Documentation

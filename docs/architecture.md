@@ -8,13 +8,13 @@ entry points with the current workspace path.
 ```mermaid
 flowchart TD
   User["User shortcut or terminal command"]
-  Editor["Editor integration\nZed task, VS Code task, Cursor task"]
+  Editor["Editor integration\nZed task, VS Code task, Cursor task, Rex action"]
   CLI["issue-jumper CLI"]
   Config["Config loader\nGlobal + project JSON"]
   Git["Git reader\nbranch + remote"]
   Issue["Issue extractor\nbuilt-in + custom rules"]
   URL["URL builder\nplatform templates"]
-  Browser["System browser opener"]
+  Browser["Opener\nsystem browser or rex open"]
 
   User --> Editor
   User --> CLI
@@ -46,6 +46,24 @@ sequenceDiagram
   CLI->>Browser: open generated URL
 ```
 
+## Rex Flow
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Rex as Rex app
+  participant CLI as issue-jumper
+  participant Git
+  participant Browser as Browser on the user's machine
+
+  User->>Rex: ctrl+b>j in a pane
+  Rex->>CLI: rex --repo <block cwd>
+  CLI->>Git: branch and remote commands
+  CLI->>CLI: match rule and build URL
+  CLI->>Rex: rex open <url>
+  Rex->>Browser: open the URL
+```
+
 ## Module Map
 
 | Module | Path | Responsibility |
@@ -57,8 +75,9 @@ sequenceDiagram
 | `issue` | `src/issue/mod.rs` | Built-in and custom branch rule matching |
 | `url` | `src/url/mod.rs` | Platform selection and URL construction |
 | `config` | `src/config.rs`, `src/config/` | Config loading, merging, and linting |
-| `browser` | `src/browser/` | Platform-specific system opener |
+| `browser` | `src/browser/` | Platform-specific system opener, and `rex open` delegation |
 | `zed` | `src/zed/` | Zed task/keymap JSON merge and installation |
+| `rex` | `src/rex/` | Rex action/key binding module installation |
 | `error` | `src/error.rs` | Error taxonomy and exit codes |
 
 ## Boundaries
@@ -66,7 +85,9 @@ sequenceDiagram
 - Core parsing and URL generation live in the shared CLI modules.
 - Editor-specific code writes configuration or prints examples only.
 - Git hosting APIs are not called; remote URLs and branch names are parsed locally.
-- Browser opening is limited to `http://` and `https://` URLs.
+- Browser opening is limited to `http://` and `https://` URLs. The `rex` command opens them through
+  `rex open` instead of the local system opener, so remote Rex hosts open links on the connected
+  client's machine.
 - Zed integration uses tasks and keymaps, not Agent slash commands.
 
 ## Data Flow
@@ -89,5 +110,6 @@ clearly instead of opening an unrelated page.
 ## Install Surface
 
 Homebrew and the shell installer both install the same CLI binary, but they write to different paths.
-Zed stores the absolute command path in `tasks.json`, so users should rerun `install-zed --force`
-after switching install sources.
+Zed stores the absolute command path in `tasks.json` and the Rex module stores it in
+`issue_jumper.lua`, so users should rerun `install-zed --force` and `install-rex --force` after
+switching install sources.
