@@ -116,17 +116,61 @@ fn print_rex(command: &str) {
     println!("Rex integration snippet for init.lua");
     println!("Opens the current branch's issue in the browser of the connected Rex app:");
     println!();
-    println!("local function issue_jumper_repo()");
+    println!("local function issue_jumper_block_call(ctx, method)");
+    println!("  local block_id = ctx and ctx.block_id");
+    println!("  if block_id == nil or block_id == \"\" then block_id = rex.block_id end");
+    println!("  if block_id == nil or block_id == \"\" then return nil end");
+    println!("  local session_id = ctx and ctx.session_id");
+    println!("  if session_id == nil or session_id == \"\" then session_id = rex.session_id end");
+    println!("  if type(rex.block) == \"function\" then");
+    println!("    local ok, handle = pcall(rex.block, block_id)");
+    println!("    if ok and type(handle) == \"table\" and handle.call ~= nil then");
+    println!("      local ok2, r = pcall(function() return handle:call(method, {{}}) end)");
+    println!("      if ok2 and type(r) == \"table\" then return r end");
+    println!("    end");
+    println!("  end");
+    println!("  if type(rex.block) == \"table\" and rex.block.call ~= nil then");
+    println!("    local ok, d = pcall(rex.session.describe_block, {{ block_id = block_id }})");
     println!(
-        "  local ok, proc = pcall(function() return rex.block(rex.block_id):call(\"process\", {{}}) end)"
+        "    local flavor = ok and type(d) == \"table\" and d.block and d.block.flavor or nil"
     );
-    println!("  if ok and type(proc) == \"table\" then");
+    println!("    local creator = flavor and flavor:match(\"^(.*)%\\.[^.]*$\") or nil");
+    println!("    if creator ~= nil then");
+    println!("      local req = {{ block_id = block_id }}");
+    println!(
+        "      if session_id ~= nil and session_id ~= \"\" then req.session_id = session_id end"
+    );
+    println!("      local ok2, r = pcall(rex.block.call, creator, method, req)");
+    println!("      if ok2 and type(r) == \"table\" then return r end");
+    println!("    end");
+    println!("  end");
+    println!("  if rex.call ~= nil and session_id ~= nil and session_id ~= \"\" then");
+    println!("    local ok, r = pcall(rex.call, \"block.method\", {{");
+    println!("      session_id = session_id,");
+    println!("      block_id = block_id,");
+    println!("      method = method,");
+    println!("      args = {{}},");
+    println!("    }})");
+    println!("    if ok and type(r) == \"table\" then return r end");
+    println!("  end");
+    println!("  return nil");
+    println!("end");
+    println!();
+    println!("local function issue_jumper_repo(ctx)");
+    println!("  local proc = issue_jumper_block_call(ctx, \"process\")");
+    println!("  if type(proc) == \"table\" then");
     println!("    if proc.foreground and proc.foreground.cwd and proc.foreground.cwd ~= \"\" then");
     println!("      return proc.foreground.cwd");
     println!("    end");
     println!("    for _, ancestor in ipairs(proc.ancestors or {{}}) do");
     println!("      if ancestor.cwd and ancestor.cwd ~= \"\" then return ancestor.cwd end");
     println!("    end");
+    println!("  end");
+    println!("  local pwd = issue_jumper_block_call(ctx, \"pwd\")");
+    println!(
+        "  if type(pwd) == \"table\" and type(pwd.pwd) == \"string\" and pwd.pwd ~= \"\" then"
+    );
+    println!("    return (pwd.pwd:gsub(\"^file://[^/]*\", \"\"))");
     println!("  end");
     println!("  return nil");
     println!("end");
@@ -136,9 +180,9 @@ fn print_rex(command: &str) {
     println!("  title = \"Issue Jumper: Open Current Issue\",");
     println!("  description = \"Open the issue URL for the current Git branch with rex open.\",");
     println!("  category = \"Issue Jumper\",");
-    println!("  run = function()");
+    println!("  run = function(ctx)");
     println!("    local argv = {{ {command}, \"rex\" }}");
-    println!("    local dir = issue_jumper_repo()");
+    println!("    local dir = issue_jumper_repo(ctx)");
     println!("    if dir ~= nil then");
     println!("      argv = {{ {command}, \"rex\", \"--repo\", dir }}");
     println!("    end");
