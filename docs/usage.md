@@ -89,8 +89,10 @@ issue-jumper rex --repo /path/to/repo --client macbook
 ```
 
 `--client <name>` is forwarded to `rex -C <name> open` when several Rex apps are connected. It needs
-`rex` on `PATH` and Remote Control enabled in the Rex app; failures are reported with exit code 4,
-the same as a system browser failure.
+a `rex` executable and Remote Control enabled in the Rex app; failures are reported with exit code 4,
+the same as a system browser failure. When `rex` is not on `PATH`, the opener also looks in
+`REX_BIN_DIR`, the helper inside `$REX_APP`, `/Applications/Rex.app`, and `~/Library/Application
+Support/com.superlogical.rex/RexServer/Versions/Current`, where a macOS install keeps it.
 
 ### Install the Rex action and key binding
 
@@ -113,7 +115,8 @@ Default entries:
 
 The module stores the absolute path of the CLI, so Rex does not depend on its `PATH`. The action
 reads the calling block's working directory and runs `issue-jumper rex --repo <dir>`, so it works
-from any pane.
+from any pane. An action's `rex.exec` sees the server's `PATH`, which usually holds neither the
+server's bin directory nor Homebrew, so the CLI adds those directories when looking for `rex`.
 
 Change the key with `--key`, which accepts any Rex key spec such as `ctrl+alt+j`, `cmd+j`, or a
 chord like `ctrl+b>j`:

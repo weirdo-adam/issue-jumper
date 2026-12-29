@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::process::Command;
 
 use crate::error::{IssueJumperError, Result};
@@ -80,7 +81,62 @@ impl BrowserCommand {
 }
 
 fn run_browser_command(command: &BrowserCommand) -> std::io::Result<std::process::ExitStatus> {
-    Command::new(command.program).args(&command.args).status()
+    let mut cmd = Command::new(command.program);
+    cmd.args(&command.args);
+    if command.program == "rex" {
+        if let Some(path) = path_with_rex() {
+            cmd.env("PATH", path);
+        }
+    }
+    cmd.status()
+}
+
+/// Directories that hold a `rex` executable the current `PATH` may miss. An
+/// action in the Rex configuration file runs with the server's own `PATH`,
+/// which holds neither the server's bin directory nor Homebrew.
+fn rex_bin_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(dir) = std::env::var_os("REX_BIN_DIR") {
+        dirs.push(PathBuf::from(dir));
+    }
+    if let Some(app) = std::env::var_os("REX_APP") {
+        dirs.push(PathBuf::from(app).join("Contents/Helpers/Rex Server.rex/Contents/MacOS"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(
+            PathBuf::from(home).join(
+                "Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS",
+            ),
+        );
+    }
+    dirs.push(PathBuf::from(
+        "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS",
+    ));
+    dirs.push(PathBuf::from("/opt/homebrew/bin"));
+    dirs.push(PathBuf::from("/usr/local/bin"));
+    dirs
+}
+
+/// The inherited `PATH` with every directory that holds a `rex` executable
+/// added, or `None` when `PATH` already finds one.
+fn path_with_rex() -> Option<std::ffi::OsString> {
+    let current = std::env::var_os("PATH").unwrap_or_default();
+    let existing: Vec<PathBuf> = std::env::split_paths(&current).collect();
+    if existing.iter().any(|dir| dir.join("rex").is_file()) {
+        return None;
+    }
+    let mut parts = existing;
+    let mut added = false;
+    for dir in rex_bin_dirs() {
+        if dir.join("rex").is_file() && !parts.contains(&dir) {
+            parts.push(dir);
+            added = true;
+        }
+    }
+    if !added {
+        return None;
+    }
+    std::env::join_paths(parts).ok()
 }
 
 #[cfg(test)]
@@ -233,6 +289,12 @@ mod tests {
         };
 
         assert!(run_browser_command(&command).unwrap().success());
+    }
+
+    #[test]
+    fn keeps_rex_program_for_commands() {
+        let command = BrowserCommand::for_rex("https://example.com/issue/1", None);
+        assert_eq!(command.program, "rex");
     }
 
     #[cfg(target_os = "macos")]

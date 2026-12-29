@@ -88,15 +88,55 @@ issue-jumper integration print --target rex --command /opt/homebrew/bin/issue-ju
 the `init.lua` entry stays a single line:
 
 ```lua
-local function issue_jumper_repo()
-  local ok, proc = pcall(function() return rex.block(rex.block_id):call("process", {}) end)
-  if ok and type(proc) == "table" then
+local function issue_jumper_block_call(ctx, method)
+  local block_id = ctx and ctx.block_id
+  if block_id == nil or block_id == "" then block_id = rex.block_id end
+  if block_id == nil or block_id == "" then return nil end
+  local session_id = ctx and ctx.session_id
+  if session_id == nil or session_id == "" then session_id = rex.session_id end
+  if type(rex.block) == "function" then
+    local ok, handle = pcall(rex.block, block_id)
+    if ok and type(handle) == "table" and handle.call ~= nil then
+      local ok2, r = pcall(function() return handle:call(method, {}) end)
+      if ok2 and type(r) == "table" then return r end
+    end
+  end
+  if type(rex.block) == "table" and rex.block.call ~= nil then
+    local ok, d = pcall(rex.session.describe_block, { block_id = block_id })
+    local flavor = ok and type(d) == "table" and d.block and d.block.flavor or nil
+    local creator = flavor and flavor:match("^(.*)%\.[^.]*$") or nil
+    if creator ~= nil then
+      local req = { block_id = block_id }
+      if session_id ~= nil and session_id ~= "" then req.session_id = session_id end
+      local ok2, r = pcall(rex.block.call, creator, method, req)
+      if ok2 and type(r) == "table" then return r end
+    end
+  end
+  if rex.call ~= nil and session_id ~= nil and session_id ~= "" then
+    local ok, r = pcall(rex.call, "block.method", {
+      session_id = session_id,
+      block_id = block_id,
+      method = method,
+      args = {},
+    })
+    if ok and type(r) == "table" then return r end
+  end
+  return nil
+end
+
+local function issue_jumper_repo(ctx)
+  local proc = issue_jumper_block_call(ctx, "process")
+  if type(proc) == "table" then
     if proc.foreground and proc.foreground.cwd and proc.foreground.cwd ~= "" then
       return proc.foreground.cwd
     end
     for _, ancestor in ipairs(proc.ancestors or {}) do
       if ancestor.cwd and ancestor.cwd ~= "" then return ancestor.cwd end
     end
+  end
+  local pwd = issue_jumper_block_call(ctx, "pwd")
+  if type(pwd) == "table" and type(pwd.pwd) == "string" and pwd.pwd ~= "" then
+    return (pwd.pwd:gsub("^file://[^/]*", ""))
   end
   return nil
 end
@@ -106,9 +146,9 @@ rex.action{
   title = "Issue Jumper: Open Current Issue",
   description = "Open the issue URL for the current Git branch with rex open.",
   category = "Issue Jumper",
-  run = function()
+  run = function(ctx)
     local argv = { "/opt/homebrew/bin/issue-jumper", "rex" }
-    local dir = issue_jumper_repo()
+    local dir = issue_jumper_repo(ctx)
     if dir ~= nil then
       argv = { "/opt/homebrew/bin/issue-jumper", "rex", "--repo", dir }
     end
